@@ -1,4 +1,4 @@
-name: Build iOS Dylib
+name: Build iOS Dylib (Theos)
 
 on:
   push:
@@ -7,31 +7,21 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
-      - name: Compile UI.m to Dylib
+      - name: Setup Theos
+        uses: beerpiss/theos-action@v1
+
+      - name: Build Dylib with Theos
         run: |
-          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-          
-          clang -dynamiclib \
-            -arch arm64 \
-            -isysroot "$SDK_PATH" \
-            -miphoneos-version-min=14.0 \
-            -fobjc-arc \
-            -framework Foundation \
-            -framework UIKit \
-            UI.m -o UI.dylib
-
-      - name: Sign Dylib (Ad-Hoc)
-        run: codesign -f -s - UI.dylib
+          make FINALPACKAGE=1
 
       - name: Upload Dylib Artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: UI-dylib
-          path: UI.dylib
-          archive: false
+          path: .theos/obj/UI.dylib
