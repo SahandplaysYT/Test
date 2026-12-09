@@ -1,8 +1,6 @@
-// Every layout value (COL_X, HEADER_Y, ART_POS, STEP_GAP, ...), color, easing
-// and timeline step below is taken from the Lua. The Lua's canvas is scaled by
-// k = clamp(viewH/720, .5, 3); this port does the same.
-//
-// Build with Theos (see README).
+// Cubix intro – Objective-C port of the Lua intro (Theos tweak).
+// Every layout value, color, easing and timeline step is taken from the Lua.
+// The Lua canvas is scaled by k = clamp(viewH/720, .5, 3); this port does the same.
 
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
@@ -10,22 +8,21 @@
 #import <CommonCrypto/CommonDigest.h>
 #import <dlfcn.h>
 
-// ═════════════════════════ CONFIG (Lua CONFIG) ═════════════════════════
+// ═════════════════════════ CONFIG ═════════════════════════
 static NSString *const kTitle      = @"Cubix Max";
 static NSString *const kTagline    = @"Explore new possibilities, take control, and unlock the power to dominate.";
 static NSString *const kGetKeyURL  = @"https://cubix.surge";
 static NSString *const kAPIURL     = @"https://yourserver.com/api/verify";
-static NSString *const kUserName   = @"";   // shown as the username; empty = device name
+static NSString *const kUserName   = @"";   // empty = device name
 static const double kAPITimeout    = 8;
 static const int    kMaxAttempts   = 5;
 static const double kLockoutSecs   = 30;
-static const double kBlurAlphaMax  = 1.0;   // Lua BLUR_SIZE 20  -> full blur
-static const int    kWaveCols      = 90;    // Lua WAVE_COLUMNS
+static const double kBlurAlphaMax  = 1.0;
+static const int    kWaveCols      = 90;
 
-// Lua onGranted(info)
 static void CubixOnGranted(NSDictionary *info) { NSLog(@"[Cubix] Access granted"); }
 
-// ═════════════════════════ colors (Lua) ═════════════════════════
+// ═════════════════════════ colors ═════════════════════════
 #define RGB(r,g,b)  [UIColor colorWithRed:(r)/255.0 green:(g)/255.0 blue:(b)/255.0 alpha:1]
 #define PURPLE      RGB(150, 90, 255)
 #define LAVENDER    RGB(205, 182, 255)
@@ -62,7 +59,7 @@ static void RegisterFonts(void) {
         if (p) CTFontManagerRegisterFontsForURL((__bridge CFURLRef)[NSURL fileURLWithPath:p], kCTFontManagerScopeProcess, NULL);
     }
 }
-// weight: 0 Montserrat, 1 MontserratMedium, 2 MontserratBold
+// weight: 0 Regular, 1 Medium, 2 Bold
 static UIFont *F(int w, CGFloat size) {
     NSString *n = w == 2 ? @"Montserrat-Bold" : w == 1 ? @"Montserrat-Medium" : @"Montserrat-Regular";
     UIFont *f = [UIFont fontWithName:n size:size];
@@ -70,7 +67,7 @@ static UIFont *F(int w, CGFloat size) {
     return [UIFont systemFontOfSize:size weight:w == 2 ? UIFontWeightBold : w == 1 ? UIFontWeightMedium : UIFontWeightRegular];
 }
 
-// ═════════════════════════ tween engine (TweenService) ═════════════════════════
+// ═════════════════════════ tween engine ═════════════════════════
 typedef NS_ENUM(int, ES) { ES_Linear, ES_Sine, ES_Quad, ES_Quart, ES_Quint, ES_Back };
 typedef NS_ENUM(int, ED) { ED_Out, ED_In, ED_InOut };
 
@@ -205,7 +202,7 @@ static void GradRot(CAGradientLayer *g, double deg) { // Roblox UIGradient.Rotat
     g.endPoint   = CGPointMake(0.5 + cos(r) / 2, 0.5 + sin(r) / 2);
 }
 
-static UIImage *GlowImg(void) { // stands in for rbxassetid://16300778179 (soft radial glow)
+static UIImage *GlowImg(void) { // stands in for the soft radial glow asset
     static UIImage *img; static dispatch_once_t o;
     dispatch_once(&o, ^{
         CGFloat S = 256;
@@ -234,7 +231,7 @@ static UILabel *Lbl(NSString *t, UIFont *f, UIColor *c, CGSize sz, NSTextAlignme
     l.numberOfLines = wrap ? 0 : 1; l.backgroundColor = UIColor.clearColor;
     return l;
 }
-static UIView *Rect(UIColor *c, double transp, CGSize sz, CGPoint center, double rot, BOOL round) {
+static UIView *MakeRect(UIColor *c, double transp, CGSize sz, CGPoint center, double rot, BOOL round) {
     UIView *v = [UIView new];
     v.backgroundColor = [c colorWithAlphaComponent:1 - transp];
     v.bounds = CGRectMake(0, 0, sz.width, sz.height); v.center = center;
@@ -274,7 +271,7 @@ static NSString *FmtLeft(double sec) {
 - (void)apply;
 @end
 @implementation CBS
-- (void)apply { // bubble color × UIGradient(white → (120,110,150)), rotation 55
+- (void)apply { // bubble color x UIGradient(white -> (120,110,150)), rotation 55
     CGFloat r, g, b, a; [self.bg getRed:&r green:&g blue:&b alpha:&a];
     CAGradientLayer *gl = (CAGradientLayer *)self.circle.layer;
     gl.colors = @[(id)self.bg.CGColor,
@@ -340,7 +337,7 @@ static const WaveCfg WC[3] = {
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGSize s = self.view.bounds.size;
-    if (_built || s.width < s.height || s.height <= 0) return; // landscape only (like Roblox)
+    if (_built || s.width < s.height || s.height <= 0) return; // landscape only
     _built = YES;
     [self build];
 }
@@ -370,18 +367,18 @@ static const WaveCfg WC[3] = {
     NSString *lp = ResPath(@"logo.png");
     _logoImg = lp ? [UIImage imageWithContentsOfFile:lp] : nil;
 
-    // Lighting BlurEffect (size 0 → BLUR_SIZE)
+    // Lighting BlurEffect
     _blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleRegular]];
     _blur.frame = v.bounds; _blur.alpha = 0; [v addSubview:_blur];
 
-    // root frame + UIGradient (Rotation 90), BackgroundTransparency starts at 1
+    // root frame + UIGradient (Rotation 90)
     _bg = [[CBGrad alloc] initWithFrame:v.bounds];
     _bg.g.colors = @[(id)RGB(4,3,9).CGColor, (id)RGB(12,8,24).CGColor, (id)RGB(58,24,120).CGColor, (id)RGB(104,48,200).CGColor];
     _bg.g.locations = @[@0, @0.35, @0.75, @1];
     GradRot(_bg.g, 90);
     _bg.alpha = 0; [v addSubview:_bg];
 
-    // wave columns (3 layers × WAVE_COLUMNS), drawn as one path per layer
+    // wave columns
     _waveHolder = [[UIView alloc] initWithFrame:v.bounds]; _waveHolder.clipsToBounds = YES;
     [v addSubview:_waveHolder];
     for (int i = 0; i < 3; i++) {
@@ -437,7 +434,7 @@ static const WaveCfg WC[3] = {
         double w = [ch isEqual:@" "] ? 16 : ceil([ch sizeWithAttributes:@{ NSFontAttributeName: tf }].width) + 1;
         [slotW addObject:@(w)]; _totalW += w;
     }
-    _loadTrack = Rect(LAVENDER, 1, CGSizeMake(_totalW, 2), CGPointMake(0.5 * CW, 0.735 * CH), 0, NO);
+    _loadTrack = MakeRect(LAVENDER, 1, CGSizeMake(_totalW, 2), CGPointMake(0.5 * CW, 0.735 * CH), 0, NO);
     _loadFill = [UIView new]; _loadFill.frame = CGRectMake(0, 0, 0, 2); _loadFill.alpha = 0;
     CBGrad *lg = [[CBGrad alloc] initWithFrame:CGRectMake(0, 0, _totalW, 2)];
     lg.g.colors = @[(id)PURPLE.CGColor, (id)WHITE.CGColor]; lg.g.startPoint = CGPointMake(0, .5); lg.g.endPoint = CGPointMake(1, .5);
@@ -473,15 +470,14 @@ static const WaveCfg WC[3] = {
     NSString *uname = kUserName.length ? kUserName : UIDevice.currentDevice.name;
     _username = Lbl(uname, F(2, 22), WHITE, CGSizeMake(320, LOGO_REST_SIZE), NSTextAlignmentLeft, NO);
     [_menu addSubview:_username];
-    [self placeFinal:_username final:CGPointMake(0.111 * CW + LOGO_REST_SIZE / 2 + 22 + 160, HEADER_Y * CH) delay:0.03 offset:14 + 0];
-    // (offset: Lua starts it 14px left of final)
+    [self placeFinal:_username final:CGPointMake(0.111 * CW + LOGO_REST_SIZE / 2 + 22 + 160, HEADER_Y * CH) delay:0.03 offset:14];
 
     UILabel *l1 = Lbl(@"Welcome to", F(0, 20), MUTED, CGSizeMake(COL_W, 26), NSTextAlignmentLeft, YES);
     [_menu addSubview:l1]; [self place:l1 left:COL_X * CW midY:0.31 * CH delay:0.00];
     UILabel *l2 = Lbl(kTitle, F(2, 50), WHITE, CGSizeMake(COL_W, 60), NSTextAlignmentLeft, YES);
     [_menu addSubview:l2]; [self place:l2 left:COL_X * CW midY:0.375 * CH delay:0.07];
     UILabel *l3 = Lbl(kTagline, F(0, 32), SOFT, CGSizeMake(COL_W, 120), NSTextAlignmentLeft, YES);
-    CGFloat th = MIN(120, ceil([l3 sizeThatFits:CGSizeMake(COL_W, 1000)].height)); // TextYAlignment.Top
+    CGFloat th = MIN(120, ceil([l3 sizeThatFits:CGSizeMake(COL_W, 1000)].height));
     l3.bounds = CGRectMake(0, 0, COL_W, th);
     [_menu addSubview:l3]; [self place:l3 left:COL_X * CW midY:0.54 * CH - 60 + th / 2 delay:0.14];
 
@@ -504,7 +500,7 @@ static const WaveCfg WC[3] = {
 
         if (i < 3) {
             CGFloat tw = STEP_GAP - BUB - 16;
-            s.track = Rect(LAVENDER, 0.86, CGSizeMake(tw, 4), CGPointMake(x0 + BUB + 8 + tw / 2, cy), 0, YES);
+            s.track = MakeRect(LAVENDER, 0.86, CGSizeMake(tw, 4), CGPointMake(x0 + BUB + 8 + tw / 2, cy), 0, YES);
             s.fill = [UIView new]; s.fill.frame = CGRectMake(0, 0, 0, 4); s.fill.clipsToBounds = YES;
             s.fill.layer.cornerRadius = 2;
             CBGrad *fg = [[CBGrad alloc] initWithFrame:CGRectMake(0, 0, tw, 4)];
@@ -519,13 +515,13 @@ static const WaveCfg WC[3] = {
         GradRot((CAGradientLayer *)s.circle.layer, 55);
         s.bg = STEP_IDLE; s.strokeColor = PURPLE; s.strokeT = 0.45; s.labelColor = MUTED;
         [s apply];
-        UIView *hi = Rect(WHITE, 0.72, CGSizeMake(17, 9), CGPointMake(8 + 8.5, 5 + 4.5), -28, YES);
+        UIView *hi = MakeRect(WHITE, 0.72, CGSizeMake(17, 9), CGPointMake(8 + 8.5, 5 + 4.5), -28, YES);
         [s.circle addSubview:hi];
         s.num = Lbl([NSString stringWithFormat:@"%d", i], F(2, 15), MUTED, CGSizeMake(BUB, BUB), NSTextAlignmentCenter, NO);
         s.num.center = CGPointMake(BUB / 2, BUB / 2);
         [s.circle addSubview:s.num];
-        s.checkA = Rect(WHITE, 0, CGSizeMake(0, 3), CGPointMake(BUB / 2 - 6, BUB / 2 + 4), 49, YES);
-        s.checkB = Rect(WHITE, 0, CGSizeMake(0, 3), CGPointMake(BUB / 2 + 5, BUB / 2), -49, YES);
+        s.checkA = MakeRect(WHITE, 0, CGSizeMake(0, 3), CGPointMake(BUB / 2 - 6, BUB / 2 + 4), 49, YES);
+        s.checkB = MakeRect(WHITE, 0, CGSizeMake(0, 3), CGPointMake(BUB / 2 + 5, BUB / 2), -49, YES);
         [s.circle addSubview:s.checkA]; [s.circle addSubview:s.checkB];
         [_stepsHolder addSubview:s.circle];
 
@@ -570,12 +566,12 @@ static const WaveCfg WC[3] = {
     [_spinner addSubview:_spinGrad]; [sh addSubview:_spinner];
 
     _check = [UIView new]; _check.bounds = CGRectMake(0, 0, 30, 30); _check.center = CGPointMake(bw / 2 - 62, bh / 2);
-    _checkShort = Rect(INK, 0, CGSizeMake(0, 3), CGPointMake(15 - 6, 15 + 3), 49, YES);
-    _checkLong  = Rect(INK, 0, CGSizeMake(0, 3), CGPointMake(15 + 4, 15 - 1), -49, YES);
+    _checkShort = MakeRect(INK, 0, CGSizeMake(0, 3), CGPointMake(15 - 6, 15 + 3), 49, YES);
+    _checkLong  = MakeRect(INK, 0, CGSizeMake(0, 3), CGPointMake(15 + 4, 15 - 1), -49, YES);
     [_check addSubview:_checkShort]; [_check addSubview:_checkLong]; [sh addSubview:_check];
     [sh bringSubviewToFront:_start.hit];
 
-    // black cover (ZIndex 9)
+    // black cover
     _cover = [[UIView alloc] initWithFrame:v.bounds]; _cover.backgroundColor = UIColor.blackColor;
     [v addSubview:_cover];
 
@@ -619,21 +615,23 @@ static const WaveCfg WC[3] = {
     b.hit = [UIButton buttonWithType:UIButtonTypeCustom]; b.hit.frame = CGRectMake(0, 0, w, h);
     [b.holder addSubview:b.hit];
 
-    double baseGlow = primary ? 0.62 : 0.8, hoverGlow = primary ? 0.4 : 0.65, hs = primary ? 1.02 : 1.04;
+    double baseGlow = primary ? 0.8 : 0.8, hoverGlow = primary ? 0.4 : 0.65, hs = primary ? 1.02 : 1.04;
+    baseGlow = primary ? 0.62 : 0.8;
     __weak CBVC *ws = self;
+    UIView *holder = b.holder; UIImageView *shadow = b.shadow;
     [b.hit addAction:[UIAction actionWithHandler:^(UIAction *a) {          // MouseButton1Down
-        if (ws->_finished) return;
-        TWScale(b.holder, 0.97, 0.07, ES_Quad, ED_Out, 0);
-        TWAlpha(b.shadow, 1 - 0.8, 0.07, ES_Quad, ED_Out, 0);
+        CBVC *s = ws; if (!s || s->_finished) return;
+        TWScale(holder, 0.97, 0.07, ES_Quad, ED_Out, 0);
+        TWAlpha(shadow, 1 - 0.8, 0.07, ES_Quad, ED_Out, 0);
     }] forControlEvents:UIControlEventTouchDown];
-    UIAction *up = [UIAction actionWithHandler:^(UIAction *a) {             // Up + MouseLeave
-        if (ws->_finished) return;
-        TWScale(b.holder, hs, 0.25, ES_Back, ED_Out, 0);
-        TWAlpha(b.shadow, 1 - hoverGlow, 0.2, ES_Quad, ED_Out, 0);
+    UIAction *up = [UIAction actionWithHandler:^(UIAction *a) {             // Up + Leave
+        CBVC *s = ws; if (!s || s->_finished) return;
+        TWScale(holder, hs, 0.25, ES_Back, ED_Out, 0);
+        TWAlpha(shadow, 1 - hoverGlow, 0.2, ES_Quad, ED_Out, 0);
         At(0.2, ^{
-            if (ws->_finished) return;
-            TWScale(b.holder, 1, 0.2, ES_Quad, ED_Out, 0);
-            TWAlpha(b.shadow, 1 - baseGlow, 0.25, ES_Quad, ED_Out, 0);
+            CBVC *s2 = ws; if (!s2 || s2->_finished) return;
+            TWScale(holder, 1, 0.2, ES_Quad, ED_Out, 0);
+            TWAlpha(shadow, 1 - baseGlow, 0.25, ES_Quad, ED_Out, 0);
         });
     }];
     [b.hit addAction:up forControlEvents:UIControlEventTouchUpInside];
@@ -642,7 +640,7 @@ static const WaveCfg WC[3] = {
     return b;
 }
 
-// ───── per-frame: waves (RenderStepped) ─────
+// ───── per-frame: waves ─────
 - (void)waveFrame:(double)dt {
     _waveT += dt;
     double tau = M_PI * 2;
@@ -668,7 +666,9 @@ static const WaveCfg WC[3] = {
     __weak CBVC *ws = self;
     for (int i = 0; i < 3; i++) {
         int idx = i; double target = t[i];
-        TWf(dur, st, dr, dl + i * stg, ^double{ return ws->_lvl[idx]; }, ^(double x) { ws->_lvl[idx] = x; }, target);
+        TWf(dur, st, dr, dl + i * stg,
+            ^double{ CBVC *s = ws; return s ? s->_lvl[idx] : 0; },
+            ^(double x) { CBVC *s = ws; if (!s) return; s->_lvl[idx] = x; }, target);
     }
 }
 
@@ -700,8 +700,9 @@ static const WaveCfg WC[3] = {
     [_float removeAllObjects];
     __weak CBVC *ws = self;
     CBTween *t = TW(period, ES_Sine, ED_InOut, 0, nil, ^(double p) {
+        CBVC *s = ws; if (!s) return;
         CGPoint c = CGPointMake(center.x, center.y - amp * p);
-        ws->_logo.center = c; ws->_glow.center = c;
+        s->_logo.center = c; s->_glow.center = c;
     });
     t.loops = YES; t.reverses = YES;
     [_float addObject:t];
@@ -791,9 +792,9 @@ static const WaveCfg WC[3] = {
     __weak CBVC *ws = self;
     CGPoint ART_POS = CGPointMake(0.76 * CW, 0.46 * CH);
     At(0.25, ^{
-        CBVC *s = ws;
+        CBVC *s = ws; if (!s) return;
         // reveal(0.75)
-        s->_bg.alpha = 0.9;                                       // BG_TRANSPARENCY 0.1
+        s->_bg.alpha = 0.9;
         TWAlpha(s->_cover, 0, 0.75, ES_Quad, ED_Out, 0);
         TWAlpha(s->_blur, kBlurAlphaMax, 1.15, ES_Sine, ED_Out, 0);
         double z[3] = {0, 0, 0};
@@ -802,7 +803,7 @@ static const WaveCfg WC[3] = {
         TWAlpha(s->_logo, 1, 1.0, ES_Quint, ED_Out, 0);
         TWCenter(s->_glow, ART_POS, 1.0, ES_Quint, ED_Out, 0);
         TWAlpha(s->_glow, 1 - 0.52, 1.0, ES_Quint, ED_Out, 0);
-        TWf(1.4, ES_Quad, ED_Out, 0.5, ^double{ return ws->_cubeAlpha; }, ^(double x) { ws->_cubeAlpha = x; }, 1);
+        TWf(1.4, ES_Quad, ED_Out, 0.5, ^double{ return s->_cubeAlpha; }, ^(double x) { s->_cubeAlpha = x; }, 1);
         // menuIn()
         TWAlpha(s->_menu, 1, 0.55, ES_Quad, ED_Out, 0);
         for (NSDictionary *d in s->_slides)
@@ -811,12 +812,12 @@ static const WaveCfg WC[3] = {
     });
     At(0.9, ^{ [ws setStep:1 state:@"active"]; });
     At(1.6, ^{
-        CBVC *s = ws;
+        CBVC *s = ws; if (!s) return;
         [s setStep:1 state:@"done"]; [s fillLine:1 on:YES];
         At(0.35, ^{ [s setStep:2 state:@"active"]; [s setSub:2 text:@"Press the button"]; });
         [s setSub:3 text:@"Waiting"];
     });
-    At(1.9, ^{ ws->_ready = YES; });
+    At(1.9, ^{ CBVC *s = ws; if (s) s->_ready = YES; });
 }
 
 // ───── actions ─────
@@ -879,7 +880,7 @@ static const WaveCfg WC[3] = {
             [self setStatus:(kMaxAttempts - _fails > 0) ? @"You're not whitelisted yet." : @"Not whitelisted." color:ERR_COL];
         }
         __weak CBVC *ws = self;
-        At(1.4, ^{ if (!ws->_finished) [ws setStep:2 state:@"active"]; });
+        At(1.4, ^{ CBVC *s = ws; if (s && !s->_finished) [s setStep:2 state:@"active"]; });
         if (_fails >= kMaxAttempts) {
             [self setStatus:[NSString stringWithFormat:@"Too many tries. Wait %ds.", (int)kLockoutSecs] color:ERR_COL];
             [self startLockout];
@@ -901,7 +902,7 @@ static const WaveCfg WC[3] = {
     }
 }
 
-// ───── Lua playSuccess (exact timeline) ─────
+// ───── Lua playSuccess ─────
 - (void)grant:(NSDictionary *)info {
     _finished = YES;
     [self setLoading:NO]; [self setStatus:@"" color:MUTED];
@@ -916,10 +917,11 @@ static const WaveCfg WC[3] = {
     [self setStep:2 state:@"done"]; [self setSub:2 text:@"Whitelisted"]; [self fillLine:2 on:YES];
     [self setStep:3 state:@"active"]; [self setSub:3 text:@"Starting..."];
     _start.holder.transform = CGAffineTransformIdentity;
-    _startFill.alpha = 1; _startFill.frame = CGRectMake(0, 0, 0, _start.holder.bounds.size.height);
+    UIView *sf = _startFill;
+    sf.alpha = 1; sf.frame = CGRectMake(0, 0, 0, _start.holder.bounds.size.height);
     CGFloat full = _start.holder.bounds.size.width;
-    TWf(0.40, ES_Quart, ED_InOut, 0, ^double{ return ws->_startFill.frame.size.width; },
-        ^(double x) { CGRect r = ws->_startFill.frame; r.size.width = x; ws->_startFill.frame = r; }, full);
+    TWf(0.40, ES_Quart, ED_InOut, 0, ^double{ return sf.frame.size.width; },
+        ^(double x) { CGRect r = sf.frame; r.size.width = x; sf.frame = r; }, full);
     UIView *bg = _start.bg;
     TW(0.40, ES_Sine, ED_Out, 0, nil, ^(double p) {
         bg.layer.borderColor = [LC([LAVENDER colorWithAlphaComponent:0.3], WHITE, p) CGColor];
@@ -927,7 +929,7 @@ static const WaveCfg WC[3] = {
 
     // t = 0.28  "Verified" + check
     At(0.28, ^{
-        CBVC *s = ws;
+        CBVC *s = ws; if (!s) return;
         s->_start.label.text = @"Verified"; s->_start.label.textColor = INK; s->_start.label.alpha = 0;
         CGFloat w = s->_start.holder.bounds.size.width, h = s->_start.holder.bounds.size.height;
         s->_start.label.center = CGPointMake(w / 2 + 12, h / 2 + 6);
@@ -939,7 +941,8 @@ static const WaveCfg WC[3] = {
 
     // t = 1.08  menu items slide out + fade
     At(0.28 + 0.80, ^{
-        CBVC *s = ws; int order = 0;
+        CBVC *s = ws; if (!s) return;
+        int order = 0;
         for (NSDictionary *d in s->_slides) {
             UIView *o = d[@"v"]; if (o == s->_username) continue;
             double dl = order++ * 0.04; CGPoint f = [d[@"f"] CGPointValue];
@@ -950,12 +953,13 @@ static const WaveCfg WC[3] = {
 
     // t = 1.68  logo lands, waves rise
     At(0.28 + 0.80 + 0.60, ^{
-        CBVC *s = ws;
-        for (CBTween *t in s->_float) [t cancel]; [s->_float removeAllObjects];
+        CBVC *s = ws; if (!s) return;
+        for (CBTween *t in s->_float) [t cancel];
+        [s->_float removeAllObjects];
         TWCenter(s->_logo, LAND, 1.1, ES_Quart, ED_InOut, 0);
         TWSize(s->_logo, CGSizeMake(LOGO_SIZE, LOGO_SIZE), 1.1, ES_Quart, ED_InOut, 0);
-        TWf(1.1, ES_Quart, ED_InOut, 0, ^double{ return ws->_logoRot; },
-            ^(double x) { ws->_logoRot = x; [ws applyLogoTransform]; }, 360);
+        TWf(1.1, ES_Quart, ED_InOut, 0, ^double{ return s->_logoRot; },
+            ^(double x) { s->_logoRot = x; [s applyLogoTransform]; }, 360);
         TWCenter(s->_glow, LAND, 1.1, ES_Quart, ED_InOut, 0);
         TWSize(s->_glow, CGSizeMake(GLOW_SIZE, GLOW_SIZE), 1.1, ES_Quart, ED_InOut, 0);
         TWAlpha(s->_glow, 1 - 0.6, 1.1, ES_Quart, ED_InOut, 0);
@@ -965,10 +969,10 @@ static const WaveCfg WC[3] = {
 
     // t = 2.83  title letters in, float, tag line
     At(0.28 + 0.80 + 0.60 + 1.15, ^{
-        CBVC *s = ws;
+        CBVC *s = ws; if (!s) return;
         s->_logoRot = 0; s->_logoScale = 0.9; [s applyLogoTransform];
-        TWf(0.6, ES_Back, ED_Out, 0, ^double{ return ws->_logoScale; },
-            ^(double x) { ws->_logoScale = x; [ws applyLogoTransform]; }, 1);
+        TWf(0.6, ES_Back, ED_Out, 0, ^double{ return s->_logoScale; },
+            ^(double x) { s->_logoScale = x; [s applyLogoTransform]; }, 1);
         [s startFloat:LAND amp:5 period:1.45];
         [s->_letters enumerateObjectsUsingBlock:^(UILabel *lbl, NSUInteger i, BOOL *stop) {
             CGFloat midY = 42, w = lbl.bounds.size.width;
@@ -990,28 +994,31 @@ static const WaveCfg WC[3] = {
 
     // t = 3.73  load bar
     At(0.28 + 0.80 + 0.60 + 1.15 + 0.90, ^{
-        CBVC *s = ws;
-        TWf(0.35, ES_Quad, ED_Out, 0, ^double{ return ws->_loadTrack.backgroundColor ? CGColorGetAlpha(ws->_loadTrack.backgroundColor.CGColor) : 0; },
-            ^(double x) { ws->_loadTrack.backgroundColor = [LAVENDER colorWithAlphaComponent:x]; }, 1 - 0.82);
-        TWAlpha(s->_loadFill, 1, 0.35, ES_Quad, ED_Out, 0);
+        CBVC *s = ws; if (!s) return;
+        UIView *track = s->_loadTrack, *fill = s->_loadFill;
+        TWf(0.35, ES_Quad, ED_Out, 0,
+            ^double{ return track.backgroundColor ? CGColorGetAlpha(track.backgroundColor.CGColor) : 0; },
+            ^(double x) { track.backgroundColor = [LAVENDER colorWithAlphaComponent:x]; }, 1 - 0.82);
+        TWAlpha(fill, 1, 0.35, ES_Quad, ED_Out, 0);
         TWAlpha(s->_launching, 1 - 0.32, 0.35, ES_Quad, ED_Out, 0);
         CGFloat tw = s->_totalW;
-        TWf(1.8, ES_Quad, ED_InOut, 0, ^double{ return ws->_loadFill.bounds.size.width / tw; },
-            ^(double x) { ws->_loadFill.frame = CGRectMake(0, 0, tw * x, 2); }, 1);
+        TWf(1.8, ES_Quad, ED_InOut, 0, ^double{ return fill.bounds.size.width / tw; },
+            ^(double x) { fill.frame = CGRectMake(0, 0, tw * x, 2); }, 1);
     });
 
     // t = 5.73  everything out, onGranted, teardown
     At(0.28 + 0.80 + 0.60 + 1.15 + 0.90 + 2.0, ^{
-        CBVC *s = ws;
-        for (CBTween *t in s->_float) [t cancel]; [s->_float removeAllObjects];
+        CBVC *s = ws; if (!s) return;
+        for (CBTween *t in s->_float) [t cancel];
+        [s->_float removeAllObjects];
         [s->_letters enumerateObjectsUsingBlock:^(UILabel *lbl, NSUInteger i, BOOL *stop) {
             double d = i * 0.028; CGFloat w = lbl.bounds.size.width;
             TWCenter(lbl, CGPointMake(w / 2, 42 - 1.25 * 84), 0.5, ES_Quint, ED_In, d);
             TWAlpha(lbl, 0, 0.25, ES_Quad, ED_In, d + 0.2);
         }];
-        TWf(0.45, ES_Quad, ED_In, 0, ^double{ return ws->_logoScale; },
-            ^(double x) { ws->_logoScale = x; [ws applyLogoTransform]; }, 1.2);
-        TWf(0.4, ES_Quad, ED_In, 0, ^double{ return ws->_cubeAlpha; }, ^(double x) { ws->_cubeAlpha = x; }, 0);
+        TWf(0.45, ES_Quad, ED_In, 0, ^double{ return s->_logoScale; },
+            ^(double x) { s->_logoScale = x; [s applyLogoTransform]; }, 1.2);
+        TWf(0.4, ES_Quad, ED_In, 0, ^double{ return s->_cubeAlpha; }, ^(double x) { s->_cubeAlpha = x; }, 0);
         dispatch_async(dispatch_get_main_queue(), ^{
             CubixOnGranted(info);
             [[NSNotificationCenter defaultCenter] postNotificationName:@"CubixAccessGranted" object:nil userInfo:info];
@@ -1051,5 +1058,3 @@ __attribute__((constructor)) static void CubixInit(void) {
         }];
     });
 }
-EOF
-wc -l CubixUI.m; which clang gcc 2>/dev/null
