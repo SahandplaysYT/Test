@@ -2,7 +2,7 @@ name: Build iOS Dylib (Theos)
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: ["main", "master"]
   workflow_dispatch:
 
 jobs:
@@ -14,7 +14,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Theos
-        uses: theos/setup-theos@v1
+        uses: Randomblock1/theos-action@v1
+        with:
+          theos-dir: theos
+          theos-sdks: https://github.com/theos/sdks
 
       - name: Build Dylib with Theos
         run: make FINALPACKAGE=1
@@ -23,4 +26,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: UI-dylib
-          path: .theos/obj/**/UI.dylib
+          path: |
+            **/UI.dylib
+            .theos/obj/**/UI.dylib
