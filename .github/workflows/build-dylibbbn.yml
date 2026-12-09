@@ -21,12 +21,16 @@ jobs:
           theos-sdks-branch: master
 
       - name: Build Dylib with Theos
-        run: make clean package FINALPACKAGE=1
+        run: make clean all FINALPACKAGE=1
+
+      - name: Find Dylib
+        run: find . -type f -name "UI.dylib" -ls
 
       - name: Upload Dylib Artifact
         uses: actions/upload-artifact@v4
         with:
           name: UI-dylib
+          if-no-files-found: error
           path: |
-            **/UI.dylib
+            theos/lib/UI.dylib
             .theos/obj/**/UI.dylib
