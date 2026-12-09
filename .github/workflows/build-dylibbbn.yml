@@ -13,13 +13,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Theos & Linux Toolchain
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y fakeroot git perl unzip build-essential curl
-          export THEOS="$HOME/theos"
-          echo "THEOS=$THEOS" >> $GITHUB_ENV
-          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+      - name: Setup Theos
+        uses: theos/setup-theos@v1
 
       - name: Build Dylib with Theos
         run: make FINALPACKAGE=1
@@ -28,4 +23,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: UI-dylib
-          path: .theos/obj/UI.dylib
+          path: .theos/obj/**/UI.dylib
