@@ -16,11 +16,12 @@ jobs:
       - name: Setup Theos
         uses: Randomblock1/theos-action@v1
         with:
-          theos-dir: theos
+          theos-dir: ${{ github.workspace }}/theos
           theos-sdks: https://github.com/theos/sdks
+          theos-sdks-branch: master
 
       - name: Build Dylib with Theos
-        run: make FINALPACKAGE=1
+        run: make clean package FINALPACKAGE=1
 
       - name: Upload Dylib Artifact
         uses: actions/upload-artifact@v4
